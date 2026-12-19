@@ -1,0 +1,41 @@
+name: Build APK dari ZIP
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Ekstrak ZIP
+        run: |
+          ZIP=$(find . -maxdepth 1 -name '*.zip' | head -n 1)
+          [ -n "$ZIP" ] || { echo "Tidak ada file .zip di root repo"; exit 1; }
+          echo "Memakai: $ZIP"
+          mkdir -p src_zip
+          unzip -q "$ZIP" -d src_zip
+          SETTINGS=$(find src_zip -name 'settings.gradle*' | head -n 1)
+          [ -n "$SETTINGS" ] || { echo "settings.gradle tidak ditemukan di dalam zip"; exit 1; }
+          echo "PROJECT_DIR=$(dirname "$SETTINGS")" >> "$GITHUB_ENV"
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.9
+
+      - name: Build debug APK
+        working-directory: ${{ env.PROJECT_DIR }}
+        run: gradle assembleDebug --no-daemon
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: LSPBuilder-debug
+          path: ${{ env.PROJECT_DIR }}/app/build/outputs/apk/debug/*.apk
+          

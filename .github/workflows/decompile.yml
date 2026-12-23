@@ -1,0 +1,29 @@
+name: Decompile APK
+
+on:
+  workflow_dispatch:
+  push:
+    paths: ['**.apk', '.github/workflows/decompile.yml']
+
+jobs:
+  decompile:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Unduh jadx
+        run: |
+          curl -fL -o jadx.zip https://github.com/skylot/jadx/releases/download/v1.5.1/jadx-1.5.1.zip
+          unzip -q jadx.zip -d jadx
+
+      - name: Decompile
+        run: |
+          APK=$(find . -maxdepth 1 -name '*.apk' | head -n 1)
+          test -n "$APK" || { echo "APK tidak ditemukan"; exit 1; }
+          jadx/bin/jadx -d iosanim_src "$APK" || true
+          test -d iosanim_src/sources
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: iosanim_src
+          path: iosanim_src
